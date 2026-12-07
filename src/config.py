@@ -44,6 +44,12 @@ ENCODER_MAX_SANE_DELTA = 100
 
 # ALSA device of the ReSpeaker 2-Mic HAT.
 AUDIO_DEVICE = "plughw:1,0"
+# Mixer used for volume (amixer -c <card> sset <control>). The card is addressed
+# by name because ALSA card numbers can change between boots.
+AUDIO_MIXER_CARD = "seeed2micvoicec"
+AUDIO_MIXER_CONTROL = "Playback"
+# How far the player writes ahead of the speaker; bounds pause latency.
+AUDIO_LEAD_S = 0.2
 
 # ---- Minodu LCN API ---------------------------------------------------------
 

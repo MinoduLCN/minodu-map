@@ -94,7 +94,8 @@ src/
     models.py             # AgriPost / ForumPost / Weather; each has audio_url (GET) or speech: TtsRequest (POST)
     playlist.py           # load_items(client, mode) → [Item]; load_audio(client, item) → bytes
   audio/
-    player.py             # Player interface; SimulatedPlayer (used on the Pi until the aplay backend exists)
+    player.py             # Player interface; SimulatedPlayer (silent, for debugging: --player simulated)
+    alsa_player.py        # AlsaPlayer (Pi): mpg123/wave → paced raw PCM → aplay -D AUDIO_DEVICE; volume via amixer
     pygame_player.py      # PygamePlayer: emulator playback via pygame.mixer (mp3 + wav, progress, pause, volume)
 ```
 

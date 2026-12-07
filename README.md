@@ -61,11 +61,18 @@ The hardware libraries (blinka, neopixel-spi, seesaw, rpi-lgpio, spidev, gpiod) 
 sudo apt install python3-dev build-essential swig liblgpio-dev
 ```
 
+Audio plays through ALSA on the ReSpeaker HAT (`AUDIO_DEVICE` in `src/config.py`). `aplay`/`amixer` come with Raspberry Pi OS; mp3 decoding needs `mpg123`:
+
+```shell
+sudo apt install mpg123
+```
+
 Then:
 
 ```shell
 uv sync --group pi
 uv run python src/main.py        # auto-detects the Pi; or --hw pi
+uv run python src/main.py --player simulated   # debug: silent fake playback
 ```
 
 Always pass `--group pi` to `uv sync` on the Pi — a plain `uv sync` removes the hardware libraries again. (`uv run` never removes packages, so it's safe without the flag.)
