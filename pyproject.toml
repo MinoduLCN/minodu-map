@@ -4,16 +4,20 @@ version = "0.1.0"
 description = "Firmware for the Minodu LCN Media Access Point"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+# Raspberry Pi hardware libs — only installed on Linux ARM (the Pi), so a
+# plain `uv sync` / `uv run` works on both the Pi and the Mac.
+dependencies = [
+    "adafruit-blinka>=10.4.0; sys_platform == 'linux' and (platform_machine == 'aarch64' or platform_machine == 'armv7l')",
+    "adafruit-circuitpython-neopixel-spi>=1.0.16; sys_platform == 'linux' and (platform_machine == 'aarch64' or platform_machine == 'armv7l')",
+    "adafruit-circuitpython-seesaw>=1.18.2; sys_platform == 'linux' and (platform_machine == 'aarch64' or platform_machine == 'armv7l')",
+    # blinka doesn't pull these in: GPIO backend (RPi.GPIO API on lgpio, Pi 4 + 5) and SPI binding
+    "rpi-lgpio>=0.6; sys_platform == 'linux' and (platform_machine == 'aarch64' or platform_machine == 'armv7l')",
+    "spidev>=3.6; sys_platform == 'linux' and (platform_machine == 'aarch64' or platform_machine == 'armv7l')",
+]
 
 [dependency-groups]
 dev = [
     "pygame>=2.5",
-]
-pi = [
-    "adafruit-blinka>=10.4.0",
-    "adafruit-circuitpython-neopixel-spi>=1.0.16",
-    "adafruit-circuitpython-seesaw>=1.18.2",
 ]
 
 [tool.uv]

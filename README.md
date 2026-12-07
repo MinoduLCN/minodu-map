@@ -53,11 +53,11 @@ The demo app wired to the emulator: buttons 1-4 switch modes (agri-FR, agri-KAB,
 
 ## On the Raspberry Pi
 
-Install the Pi dependency group (blinka, neopixel-spi, seesaw) and run on the real hardware:
+The hardware libraries (blinka, neopixel-spi, seesaw, rpi-lgpio, spidev) are regular dependencies with a Linux-ARM platform marker, so they install automatically on the Pi and are skipped on the Mac:
 
 ```shell
-uv sync --group pi --no-dev
-uv run --group pi --no-dev python src/main.py --hw pi
+uv sync
+uv run python src/main.py        # auto-detects the Pi; or --hw pi
 ```
 
 See [`hardware/README.md`](./hardware/README.md) for sound-card setup, I2C/SPI configuration and the systemd service template. The hardware test scripts live in [`hardware/tests/`](./hardware/tests/).
