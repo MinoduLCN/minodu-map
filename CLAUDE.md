@@ -89,11 +89,8 @@ src/
     controller.py         # main event loop reading HAL, driving display + audio
     display.py            # LED rendering helpers (scroll bar, selection)
   api/
-    client.py             # base HTTP client
-    posts.py              # agricultural posts
-    forum.py              # forum posts
-    weather.py            # weather
-    tts.py                # TTS synthesize + fetch audio bytes
+    client.py             # MinoduClient (stdlib urllib): agri_posts(), forum_posts(), current_weather(), synthesize(), fetch_audio()
+    models.py             # AgriPost / ForumPost / Weather; each has audio_url (GET) or speech: TtsRequest (POST)
   audio/
     player.py             # aplay (Pi) / pygame.mixer (macOS) backends
 ```

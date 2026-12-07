@@ -36,3 +36,10 @@ ENCODER_MAX_SANE_DELTA = 100
 
 # ALSA device of the ReSpeaker 2-Mic HAT.
 AUDIO_DEVICE = "plughw:1,0"
+
+# ---- Minodu LCN API ---------------------------------------------------------
+
+API_BASE_URL = "http://minodupi.local/api"
+API_TIMEOUT_S = 10.0
+TTS_TIMEOUT_S = 60.0  # synthesis of a long forum post can take a while
+FORUM_PAGE_LIMIT = 50
