@@ -7,7 +7,7 @@ Layout (one window, ~900x420):
 
 Interaction:
     Mouse: click a button LED to press it; click an encoder's dial to click
-           it; scroll wheel over an encoder rotates it; drag an encoder rotates.
+           it; scroll wheel over an encoder rotates it; drag an encoder up/down rotates CW/CCW.
     Keyboard:
         1..4           press buttons 1..4
         a / d          left encoder: rotate CCW / CW
@@ -46,6 +46,9 @@ ENC_SPACING = 320
 ENC_Y = 340
 
 STEPS_PER_TURN = 24
+# Vertical mouse travel (px) per encoder step while dragging a knob.
+# Drag up = clockwise (+1), drag down = counter-clockwise (-1).
+ENC_DRAG_PX_PER_STEP = 10
 
 
 class EmulatorBoard(Board):
@@ -62,7 +65,7 @@ class EmulatorBoard(Board):
 
         self._enc_positions: list[int] = [0] * NUM_ENCODERS
         self._enc_angles: list[float] = [0.0] * NUM_ENCODERS  # for display
-        self._enc_drag_last: list[float | None] = [None] * NUM_ENCODERS
+        self._enc_drag_last: list[int | None] = [None] * NUM_ENCODERS  # last mouse y
 
         self._running = True
 
@@ -185,14 +188,14 @@ class EmulatorBoard(Board):
                 return
             ei = self._hit_encoder(event.pos)
             if ei is not None:
-                # left-click on encoder = click it; drag with shift-ish? keep
-                # it simple: a right-click or drag rotates, plain click clicks.
+                # left-click on encoder = click it; dragging up/down while
+                # held rotates. Right-click drag rotates without clicking.
                 self.encoder_buttons[ei] = True
-                self._enc_drag_last[ei] = self._mouse_angle(ei, event.pos)
+                self._enc_drag_last[ei] = event.pos[1]
         elif event.button == 3:
             ei = self._hit_encoder(event.pos)
             if ei is not None:
-                self._enc_drag_last[ei] = self._mouse_angle(ei, event.pos)
+                self._enc_drag_last[ei] = event.pos[1]
 
     def _handle_mouse_up(self, event: pygame.event.Event) -> None:
         if event.button == 1:
@@ -209,27 +212,19 @@ class EmulatorBoard(Board):
         for i in range(NUM_ENCODERS):
             if self._enc_drag_last[i] is None:
                 continue
-            now = self._mouse_angle(i, event.pos)
-            delta = now - self._enc_drag_last[i]
-            # unwrap
-            while delta > math.pi:
-                delta -= 2 * math.pi
-            while delta < -math.pi:
-                delta += 2 * math.pi
-            steps = int(delta / (2 * math.pi) * STEPS_PER_TURN)
+            # screen y grows downward, so moving up gives a positive delta
+            delta = self._enc_drag_last[i] - event.pos[1]
+            steps = int(delta / ENC_DRAG_PX_PER_STEP)
             if steps != 0:
                 self._rotate_encoder(i, steps)
-                self._enc_drag_last[i] = now
+                # keep the sub-step remainder so slow drags still register
+                self._enc_drag_last[i] -= steps * ENC_DRAG_PX_PER_STEP
 
     def _handle_wheel(self, event: pygame.event.Event) -> None:
         pos = pygame.mouse.get_pos()
         ei = self._hit_encoder(pos)
         if ei is not None:
             self._rotate_encoder(ei, event.y)
-
-    def _mouse_angle(self, enc_idx: int, pos: tuple[int, int]) -> float:
-        cx, cy = self._encoder_pos(enc_idx)
-        return math.atan2(pos[1] - cy, pos[0] - cx)
 
     def _rotate_encoder(self, idx: int, steps: int) -> None:
         self._enc_positions[idx] += steps

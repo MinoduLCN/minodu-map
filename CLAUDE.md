@@ -25,8 +25,8 @@ TTS endpoint: `POST /api/services/tts/synthesize`
 
 # Controls
 - **Button 1-4** — mode select (see above). Pressing a button enters that mode and refreshes its item list.
-- **Left encoder** — rotate: scroll through items in the current mode. Press: select / start playback (press again to stop).
-- **Right encoder** — rotate: volume up / down. Press: mute toggle *(placeholder decision — revise if needed)*.
+- **Left encoder** — rotate: scroll through items in the current mode. Autostart playback. Press: restart playback.
+- **Right encoder** — rotate: volume up / down. Press: toggle pause/play of audio
 - **LED strip (16 px)** — shows scroll position within the current list, with the selected item highlighted. Color per mode:
     - Agri-FR: blue  · Agri-KAB: cyan  · Forum: orange  · Weather: green  *(placeholder — revise)*
 - **Button LEDs (4 px)** — lit in each mode's color; the active mode is at full brightness, inactive dimmed.
@@ -52,7 +52,7 @@ Files are served under `/api/backend/files/*`. No language query param — the m
 `GET /api/forum/posts/paginated/?before=<cursor>&limit=<1..100, default 20>` → `{posts: [PostResponse], has_more: bool}`
 `GET /api/forum/posts/{post_id}` → PostResponse: `{id, title, text, created_at, updated_at, parent_id, author, files: [FileResponse]}`
 `FileResponse: {id, text, filename, content_type, file_hash, file_urlpath, processing_state}`
-Audio file heuristic: `content_type` starts with `audio/`. Else fall through to TTS of `title + "\n" + text`.
+Audio file heuristic: `content_type` starts with `audio/`. Else fall through to TTS of `title + "\n" + "posted by " + author + "on" + date + "\n" + text`.
 As of 2026-10-19 the forum returns an empty list.
 
 ### Weather
