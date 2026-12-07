@@ -11,12 +11,20 @@ BRIGHTNESS = 0.3
 
 MODE_COLORS = {
     "agri_fr": (40, 80, 255),
-    "agri_kab": (0, 220, 220),
+    "agri_kb": (0, 220, 220),
     "forum": (255, 140, 0),
     "weather": (0, 220, 80),
 }
 
-BUTTON_MODES = ["agri_fr", "agri_kab", "forum", "weather"]
+# Encoder roles.
+ENC_SCROLL = 0  # left: scroll items / restart playback
+ENC_VOLUME = 1  # right: volume / pause
+
+VOLUME_DEFAULT = 50  # 0..100
+VOLUME_STEP = 5  # per encoder detent
+VOLUME_OVERLAY_S = 3.0  # how long the strip shows the volume after a change
+AUTOPLAY_DELAY_S = 0.4  # left knob must rest this long before autoplay starts
+SIMULATED_PLAY_S = 5.0  # stand-in playback length until real audio exists
 
 # Main loop period. The Pi HAL polls buttons and I2C encoders once per tick.
 TICK_S = 0.01

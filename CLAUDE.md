@@ -78,21 +78,23 @@ Hardware access is hidden behind a Hardware Abstraction Layer so the same app co
 
 ```
 src/
-  main.py                 # entry point + shared app loop; picks HAL via --hw / MINODU_HW / Pi auto-detect
-  config.py               # pin maps, counts, endpoints, colors
+  main.py                 # entry point; picks HAL; input edges → state machine actions; Device subscribes to
+                          #   StateChanges and does all side effects (API fetches, player, LEDs)
+  config.py               # pin maps, counts, endpoints, colors, timings
   hal/
     base.py               # Board interface: pixels, buttons, encoders, poll(), shutdown()
     pi/pi_board.py        # PiBoard: real hardware via adafruit libs (uv group `pi`: `uv sync --group pi`)
     emulator/emulator_board.py  # EmulatorBoard: Pygame window (uv group `dev`)
   app/
-    state.py              # mode state machine
-    controller.py         # main event loop reading HAL, driving display + audio
-    display.py            # LED rendering helpers (scroll bar, selection)
+    state.py              # pure FSM (no HW/API): mode classes Idle/AgriFr/AgriKb/Forum/Weather with selected item +
+                          #   audio substate LOADING/READY/PLAYING/PAUSED/ENDED + progress; TRANSITIONS maps; subscribe()
+    display.py            # renders the FSM onto button LEDs + strip
   api/
     client.py             # MinoduClient (stdlib urllib): agri_posts(), forum_posts(), current_weather(), synthesize(), fetch_audio()
     models.py             # AgriPost / ForumPost / Weather; each has audio_url (GET) or speech: TtsRequest (POST)
+    playlist.py           # load_items(client, mode) → [Item]; load_audio(client, item) → bytes
   audio/
-    player.py             # aplay (Pi) / pygame.mixer (macOS) backends
+    player.py             # Player interface; SimulatedPlayer until aplay (Pi) / pygame.mixer (macOS) exist
 ```
 
 ## Milestones
