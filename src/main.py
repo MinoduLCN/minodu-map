@@ -1,6 +1,13 @@
-"""Run the pygame emulator with a tiny demo app wired in.
+"""minodu-map entry point — shared app logic for the emulator and the real device.
 
-Launches a window that shows:
+The app only talks to the `Board` interface (hal/base.py). Which implementation
+is used is picked at startup:
+    --hw emulator   pygame window (hal/emulator/)
+    --hw pi         real hardware on the Raspberry Pi (hal/pi/)
+Without --hw, the MINODU_HW env var is used; otherwise it auto-detects a
+Raspberry Pi and falls back to the emulator.
+
+Current demo app:
     - 4 button LEDs lit in each mode's color (active mode brighter)
     - 16-pixel strip rendering a scroll indicator: a dim bar in the mode color
       with one bright pixel at the current scroll position
@@ -8,21 +15,41 @@ Launches a window that shows:
     - A console log line for every button press / encoder click
 
 Run from the repo root:
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install pygame
-    python src/emulator_demo.py
+    uv run python src/main.py               # auto-detect
+    uv run python src/main.py --hw emulator
+    uv run python src/main.py --hw pi
 """
 
 from __future__ import annotations
 
+import argparse
+import os
 import sys
 import time
 
-import pygame
+from config import BUTTON_MODES, MODE_COLORS, NUM_BUTTONS, NUM_STRIP, STRIP_START, TICK_S
+from hal.base import Board
 
-from config import BUTTON_MODES, MODE_COLORS, NUM_BUTTONS, NUM_STRIP, STRIP_START
-from hal.emulator import EmulatorBoard
+HW_CHOICES = ("emulator", "pi")
+
+
+def is_raspberry_pi() -> bool:
+    try:
+        with open("/proc/device-tree/model") as f:
+            return "Raspberry Pi" in f.read()
+    except OSError:
+        return False
+
+
+def make_board(hw: str) -> Board:
+    # Import lazily so the Pi doesn't need pygame and the Mac doesn't need blinka.
+    if hw == "pi":
+        from hal.pi import PiBoard
+
+        return PiBoard()
+    from hal.emulator import EmulatorBoard
+
+    return EmulatorBoard()
 
 
 def dim(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
@@ -30,8 +57,27 @@ def dim(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 
 
 def main() -> int:
-    board = EmulatorBoard()
-    clock = pygame.time.Clock()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--hw",
+        choices=HW_CHOICES,
+        default=os.environ.get("MINODU_HW") or ("pi" if is_raspberry_pi() else "emulator"),
+        help="board implementation to run on (default: $MINODU_HW or auto-detect)",
+    )
+    args = parser.parse_args()
+
+    board = make_board(args.hw)
+    try:
+        run(board)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        board.shutdown()
+    print("bye", flush=True)
+    return 0
+
+
+def run(board: Board) -> None:
 
     mode_idx = 0
     scroll = 0
@@ -46,8 +92,9 @@ def main() -> int:
     def log(msg: str) -> None:
         print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
-    log("emulator demo running — press buttons 1-4, spin encoders, Q to quit")
+    log(f"running on {type(board).__name__} — press buttons 1-4, spin encoders")
 
+    next_tick = time.monotonic()
     while board.running:
         board.poll()
 
@@ -104,11 +151,10 @@ def main() -> int:
             board.pixels[STRIP_START + scroll] = base
 
         board.show()
-        clock.tick(60)
 
-    board.shutdown()
-    log("bye")
-    return 0
+        next_tick += TICK_S
+        time.sleep(max(0.0, next_tick - time.monotonic()))
+        next_tick = max(next_tick, time.monotonic() - TICK_S)
 
 
 if __name__ == "__main__":

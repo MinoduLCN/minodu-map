@@ -78,12 +78,12 @@ Hardware access is hidden behind a Hardware Abstraction Layer so the same app co
 
 ```
 src/
-  main.py                 # entry point; picks HAL (pi | emulator) from env/flag
+  main.py                 # entry point + shared app loop; picks HAL via --hw / MINODU_HW / Pi auto-detect
   config.py               # pin maps, counts, endpoints, colors
   hal/
-    base.py               # Board interface: pixels, buttons, encoders, poll()
-    pi.py                 # Real hardware via adafruit libs (not written yet)
-    emulator.py           # Pygame window implementing Board
+    base.py               # Board interface: pixels, buttons, encoders, poll(), shutdown()
+    pi/pi_board.py        # PiBoard: real hardware via adafruit libs (uv group `pi`)
+    emulator/emulator_board.py  # EmulatorBoard: Pygame window (uv group `dev`)
   app/
     state.py              # mode state machine
     controller.py         # main event loop reading HAL, driving display + audio
