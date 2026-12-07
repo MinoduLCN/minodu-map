@@ -123,6 +123,9 @@ class Device:
         self._audio_job: tuple[ItemKey, Future] | None = None
         self._audio_cache: tuple[ItemKey, bytes] | None = None  # for restart without refetch
 
+        if type(sm._state) != Idle:
+            self._list_job = (sm._state.name, self._pool.submit(load_items, self.client, sm._state.name))
+
         self._volume_changed_at = -1e9
         self._volume_overlay = False  # overlay currently on the strip
         self._dirty = True
@@ -301,7 +304,7 @@ def main() -> int:
 
 
 def run(board: Board, player: Player, client: MinoduClient) -> None:
-    sm = StateMachine()
+    sm = StateMachine(initial=AgriFr())
     device = Device(board, sm, client, player)
 
     # edge-tracking state

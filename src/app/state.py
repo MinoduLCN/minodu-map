@@ -99,14 +99,15 @@ class State:
     def encoder_pressed(self, sm: StateMachine, i: int) -> State:
         status = self.audio.status
         if i == ENC_SCROLL:
-            # restart the selected item
-            if self.item_count(sm) and status is not AudioStatus.LOADING:
-                return replace(self, audio=Audio(AudioStatus.LOADING))
-        elif i == ENC_VOLUME:
+            # play / pause
             if status is AudioStatus.PLAYING:
                 return replace(self, audio=replace(self.audio, status=AudioStatus.PAUSED))
             if status is AudioStatus.PAUSED:
                 return replace(self, audio=replace(self.audio, status=AudioStatus.PLAYING))
+        elif i == ENC_VOLUME:
+            # restart the selected item
+            if self.item_count(sm) and status is not AudioStatus.LOADING:
+                return replace(self, audio=Audio(AudioStatus.LOADING))
         return self
 
     # audio actions
