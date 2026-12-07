@@ -53,11 +53,21 @@ The demo app wired to the emulator: buttons 1-4 switch modes (agri-FR, agri-KAB,
 
 ## On the Raspberry Pi
 
-The hardware libraries (blinka, neopixel-spi, seesaw, rpi-lgpio, spidev) are regular dependencies with a Linux-ARM platform marker, so they install automatically on the Pi and are skipped on the Mac:
+The hardware libraries (blinka, neopixel-spi, seesaw, rpi-lgpio, spidev, gpiod) live in the uv dependency group `pi`.
+
+`lgpio` and `spidev` are compiled during install, so install the build tools first (once):
 
 ```shell
-uv sync
+sudo apt install python3-dev build-essential swig liblgpio-dev
+```
+
+Then:
+
+```shell
+uv sync --group pi
 uv run python src/main.py        # auto-detects the Pi; or --hw pi
 ```
+
+Always pass `--group pi` to `uv sync` on the Pi — a plain `uv sync` removes the hardware libraries again. (`uv run` never removes packages, so it's safe without the flag.)
 
 See [`hardware/README.md`](./hardware/README.md) for sound-card setup, I2C/SPI configuration and the systemd service template. The hardware test scripts live in [`hardware/tests/`](./hardware/tests/).

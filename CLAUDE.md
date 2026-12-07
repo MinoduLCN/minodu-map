@@ -82,7 +82,7 @@ src/
   config.py               # pin maps, counts, endpoints, colors
   hal/
     base.py               # Board interface: pixels, buttons, encoders, poll(), shutdown()
-    pi/pi_board.py        # PiBoard: real hardware via adafruit libs (Pi-only deps via platform markers in pyproject)
+    pi/pi_board.py        # PiBoard: real hardware via adafruit libs (uv group `pi`: `uv sync --group pi`)
     emulator/emulator_board.py  # EmulatorBoard: Pygame window (uv group `dev`)
   app/
     state.py              # mode state machine
