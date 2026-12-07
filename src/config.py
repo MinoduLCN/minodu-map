@@ -57,3 +57,7 @@ API_BASE_URL = "http://minodupi.local/api"
 API_TIMEOUT_S = 10.0
 TTS_TIMEOUT_S = 60.0  # synthesis of a long forum post can take a while
 FORUM_PAGE_LIMIT = 50
+
+# --api fake: offline sample data with generated tones
+FAKE_API_DELAY_S = 0.5  # per call, so the loading animation is visible
+FAKE_AUDIO_S = 6.0  # length of each generated tone

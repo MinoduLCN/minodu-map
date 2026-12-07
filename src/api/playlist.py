@@ -25,7 +25,7 @@ def load_items(client: MinoduClient, mode: str) -> list[Item]:
         return [Item(p.title or p.author, audio_url=p.audio_url, speech=p.speech) for p in client.forum_posts()]
     if mode == "weather":
         w = client.current_weather()
-        return [Item("Météo", speech=w.speech)]
+        return [Item("Météo", speech=w.speech)] if w.speech else []
     raise ValueError(f"unknown mode {mode!r}")
 
 

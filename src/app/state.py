@@ -11,14 +11,16 @@ immutable snapshot holding the selected item and the audio substate. Action
 methods on a state return the next state (or `self` when nothing changes):
 
     input:  key_pressed(i), encoder_turned(i, delta), encoder_pressed(i)
-    audio:  audio_loaded(), audio_playing(progress), audio_ended()
+    audio:  audio_loaded(), audio_playing(progress), audio_ended(), load_failed()
 
 Audio substate per mode:
     LOADING ──audio_loaded──▶ READY ──audio_playing──▶ PLAYING ──audio_ended──▶ ENDED
                                                           ▲ │ right press
                                                           │ ▼
                                                         PAUSED
-    Selecting another item or pressing the left encoder goes back to LOADING.
+    LOADING ──load_failed──▶ ERROR   (API unreachable; list or audio could not be fetched)
+    Selecting another item or pressing the left encoder goes back to LOADING;
+    pressing the mode button again refetches the list.
 
 Subscribers get a StateChange(action, previous, current) after every change and
 do all the side effects (fetching, playback, LEDs).
@@ -47,14 +49,16 @@ class AudioStatus(StrEnum):
     PLAYING = auto()
     PAUSED = auto()
     ENDED = auto()  # played to the end, or there was nothing to play
+    ERROR = auto()  # fetching the list or the audio failed
 
 
 AUDIO_TRANSITIONS: dict[AudioStatus, set[AudioStatus]] = {
-    AudioStatus.LOADING: {AudioStatus.LOADING, AudioStatus.READY, AudioStatus.ENDED},
+    AudioStatus.LOADING: {AudioStatus.LOADING, AudioStatus.READY, AudioStatus.ENDED, AudioStatus.ERROR},
     AudioStatus.READY: {AudioStatus.LOADING, AudioStatus.PLAYING},
     AudioStatus.PLAYING: {AudioStatus.LOADING, AudioStatus.PLAYING, AudioStatus.PAUSED, AudioStatus.ENDED},
     AudioStatus.PAUSED: {AudioStatus.LOADING, AudioStatus.PLAYING},
     AudioStatus.ENDED: {AudioStatus.LOADING},
+    AudioStatus.ERROR: {AudioStatus.LOADING},
 }
 
 
@@ -120,8 +124,13 @@ class State:
     def audio_ended(self, sm: StateMachine) -> State:
         if self.audio.status is AudioStatus.PLAYING:
             return replace(self, audio=Audio(AudioStatus.ENDED, 1.0))
-        if self.audio.status is AudioStatus.LOADING:  # nothing to play / load failed
+        if self.audio.status is AudioStatus.LOADING:  # nothing to play
             return replace(self, audio=Audio(AudioStatus.ENDED, 0.0))
+        return self
+
+    def load_failed(self, sm: StateMachine) -> State:
+        if self.audio.status is AudioStatus.LOADING:
+            return replace(self, audio=Audio(AudioStatus.ERROR))
         return self
 
 
@@ -254,6 +263,9 @@ class StateMachine:
 
     def audio_ended(self) -> None:
         self._apply("audio_ended", self._state.audio_ended(self))
+
+    def load_failed(self) -> None:
+        self._apply("load_failed", self._state.load_failed(self))
 
     # --- transitions ----------------------------------------------------------
 

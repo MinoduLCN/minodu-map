@@ -11,6 +11,7 @@ Color = tuple[int, int, int]
 
 OFF: Color = (0, 0, 0)
 VOLUME_WHITE: Color = (200, 200, 200)
+ERROR_RED: Color = (255, 0, 0)
 PROGRESS_WHITE: Color = (70, 70, 70)  # dimmer than the selected pixel so the position stands out
 
 
@@ -21,7 +22,8 @@ def dim(color: Color, factor: float) -> Color:
 def is_animated(sm: StateMachine, now: float, volume_changed_at: float) -> bool:
     """True while the LEDs change without a state change (needs a redraw every tick)."""
     status = sm.current.audio.status
-    return status in (AudioStatus.LOADING, AudioStatus.PAUSED) or now - volume_changed_at < VOLUME_OVERLAY_S
+    animated = (AudioStatus.LOADING, AudioStatus.PAUSED, AudioStatus.ERROR)
+    return status in animated or now - volume_changed_at < VOLUME_OVERLAY_S
 
 
 def render(sm: StateMachine, pixels: list[Color], now: float, volume_changed_at: float) -> None:
@@ -49,6 +51,10 @@ def _strip(sm: StateMachine, now: float, volume_changed_at: float) -> list[Color
     base = MODE_COLORS[state.name]
     status = state.audio.status
     n = state.item_count(sm)
+
+    if status is AudioStatus.ERROR:
+        # API unreachable: red wave running along the whole strip
+        return [dim(ERROR_RED, 0.08 + 0.6 * max(0.0, math.sin(now * 6 - i * 0.6)) ** 4) for i in range(NUM_STRIP)]
 
     if n == 0:
         if status is AudioStatus.LOADING:

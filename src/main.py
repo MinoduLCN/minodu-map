@@ -7,6 +7,11 @@ is used is picked at startup:
 Without --hw, the MINODU_HW env var is used; otherwise it auto-detects a
 Raspberry Pi and falls back to the emulator.
 
+The data source is the live Minodu API (--api-url, default API_BASE_URL) or,
+with --api fake (or MINODU_API=fake), built-in sample data with generated
+tones for working offline. If the API can't be reached, the strip shows a red
+error wave; press the mode button again to retry.
+
 Audio follows the board (ALSA on the Pi, pygame in the emulator) unless
 --player simulated (or MINODU_PLAYER=simulated) is given: then nothing is
 played and each item just "plays" silently for SIMULATED_PLAY_S — handy for
@@ -25,6 +30,7 @@ Run from the repo root:
     uv run python src/main.py --hw emulator
     uv run python src/main.py --hw pi
     uv run python src/main.py --player simulated
+    uv run python src/main.py --api fake
 """
 
 from __future__ import annotations
@@ -39,11 +45,12 @@ from api import Item, MinoduClient, load_audio, load_items
 from app.display import is_animated, render
 from app.state import AgriFr, AgriKb, AudioStatus, Forum, Idle, State, StateChange, StateMachine
 from audio.player import Player, SimulatedPlayer
-from config import AUTOPLAY_DELAY_S, NUM_BUTTONS, NUM_ENCODERS, TICK_S, VOLUME_OVERLAY_S
+from config import API_BASE_URL, AUTOPLAY_DELAY_S, NUM_BUTTONS, NUM_ENCODERS, TICK_S, VOLUME_OVERLAY_S
 from hal.base import Board
 
 HW_CHOICES = ("emulator", "pi")
 PLAYER_CHOICES = ("auto", "simulated")
+API_CHOICES = ("live", "fake")
 
 ItemKey = tuple[str, int]  # (mode name, selected index)
 
@@ -77,6 +84,14 @@ def make_player(hw: str, kind: str) -> Player:
     from audio.pygame_player import PygamePlayer
 
     return PygamePlayer(log)
+
+
+def make_client(kind: str, url: str) -> MinoduClient:
+    if kind == "fake":
+        from api.fake import FakeClient
+
+        return FakeClient()
+    return MinoduClient(url)
 
 
 def log(msg: str) -> None:
@@ -173,9 +188,10 @@ class Device:
         self._list_job = None
         try:
             items = fut.result()
+            failed = False
         except Exception as e:
             log(f"loading {mode} failed: {e}")
-            items = []
+            items, failed = [], True
         self._items[mode] = items
 
         cur = self.sm.current
@@ -187,7 +203,9 @@ class Device:
         cur = self.sm.current
         if cur.name != mode or cur.audio.status is not AudioStatus.LOADING:
             return
-        if items:
+        if failed:
+            self.sm.load_failed()
+        elif items:
             self._audio_due = (key_of(cur), now)
         else:
             self.sm.audio_ended()  # nothing to play
@@ -220,7 +238,7 @@ class Device:
             data = fut.result()
         except Exception as e:
             log(f"loading audio failed: {e}")
-            self.sm.audio_ended()
+            self.sm.load_failed()
             return
         self._audio_cache = (key, data)
         self.sm.audio_loaded()
@@ -258,11 +276,22 @@ def main() -> int:
         default=os.environ.get("MINODU_PLAYER") or "auto",
         help="auto: real audio for the board; simulated: silent fake playback (default: $MINODU_PLAYER or auto)",
     )
+    parser.add_argument(
+        "--api",
+        choices=API_CHOICES,
+        default=os.environ.get("MINODU_API") or "live",
+        help="live: the Minodu API; fake: offline sample data (default: $MINODU_API or live)",
+    )
+    parser.add_argument(
+        "--api-url",
+        default=os.environ.get("MINODU_API_URL") or API_BASE_URL,
+        help=f"base URL of the live API (default: $MINODU_API_URL or {API_BASE_URL})",
+    )
     args = parser.parse_args()
 
     board = make_board(args.hw)
     try:
-        run(board, make_player(args.hw, args.player))
+        run(board, make_player(args.hw, args.player), make_client(args.api, args.api_url))
     except KeyboardInterrupt:
         pass
     finally:
@@ -271,9 +300,9 @@ def main() -> int:
     return 0
 
 
-def run(board: Board, player: Player) -> None:
+def run(board: Board, player: Player, client: MinoduClient) -> None:
     sm = StateMachine()
-    device = Device(board, sm, MinoduClient(), player)
+    device = Device(board, sm, client, player)
 
     # edge-tracking state
     prev_buttons = [False] * NUM_BUTTONS

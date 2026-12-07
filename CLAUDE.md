@@ -87,12 +87,13 @@ src/
     emulator/emulator_board.py  # EmulatorBoard: Pygame window (uv group `dev`)
   app/
     state.py              # pure FSM (no HW/API): mode classes Idle/AgriFr/AgriKb/Forum/Weather with selected item +
-                          #   audio substate LOADING/READY/PLAYING/PAUSED/ENDED + progress; TRANSITIONS maps; subscribe()
+                          #   audio substate LOADING/READY/PLAYING/PAUSED/ENDED/ERROR + progress; TRANSITIONS maps; subscribe()
     display.py            # renders the FSM onto button LEDs + strip
   api/
     client.py             # MinoduClient (stdlib urllib): agri_posts(), forum_posts(), current_weather(), synthesize(), fetch_audio()
     models.py             # AgriPost / ForumPost / Weather; each has audio_url (GET) or speech: TtsRequest (POST)
     playlist.py           # load_items(client, mode) → [Item]; load_audio(client, item) → bytes
+    fake.py               # FakeClient (--api fake): offline sample data + generated WAV tones
   audio/
     player.py             # Player interface; SimulatedPlayer (silent, for debugging: --player simulated)
     alsa_player.py        # AlsaPlayer (Pi): mpg123/wave → paced raw PCM → aplay -D AUDIO_DEVICE; volume via amixer

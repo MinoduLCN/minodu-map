@@ -30,7 +30,10 @@ Run the app on the emulator:
 ```shell
 uv run python src/main.py              # auto-detects: emulator unless on a Pi
 uv run python src/main.py --hw emulator
+uv run python src/main.py --api fake   # offline: sample data + generated tones, no minodupi.local needed
 ```
+
+If the API can't be reached, the strip shows a red wave; press the mode button again to retry. `--api-url` (or `MINODU_API_URL`) points the app at another server.
 
 The same `src/main.py` runs on both targets; only the board implementation differs (`src/hal/emulator/` vs `src/hal/pi/`). Pick one with `--hw emulator|pi` or the `MINODU_HW` env var; without either, it uses the Pi HAL when `/proc/device-tree/model` says Raspberry Pi.
 
