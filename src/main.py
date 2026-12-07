@@ -60,6 +60,15 @@ def make_board(hw: str) -> Board:
     return EmulatorBoard()
 
 
+def make_player(hw: str) -> Player:
+    # The Pi keeps the simulated player until the aplay backend exists.
+    if hw == "pi":
+        return SimulatedPlayer(log)
+    from audio.pygame_player import PygamePlayer
+
+    return PygamePlayer(log)
+
+
 def log(msg: str) -> None:
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -237,7 +246,7 @@ def main() -> int:
 
     board = make_board(args.hw)
     try:
-        run(board)
+        run(board, make_player(args.hw))
     except KeyboardInterrupt:
         pass
     finally:
@@ -246,9 +255,9 @@ def main() -> int:
     return 0
 
 
-def run(board: Board) -> None:
+def run(board: Board, player: Player) -> None:
     sm = StateMachine()
-    device = Device(board, sm, MinoduClient(), SimulatedPlayer(log))
+    device = Device(board, sm, MinoduClient(), player)
 
     # edge-tracking state
     prev_buttons = [False] * NUM_BUTTONS
