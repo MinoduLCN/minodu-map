@@ -23,7 +23,8 @@ ENC_VOLUME = 1  # right: volume / pause
 VOLUME_DEFAULT = 50  # 0..100
 VOLUME_STEP = 5  # per encoder detent
 VOLUME_OVERLAY_S = 3.0  # how long the strip shows the volume after a change
-AUTOPLAY_DELAY_S = 0.4  # left knob must rest this long before autoplay starts
+AUTOPLAY_DELAY_S = 0.75  # left knob must rest this long before the item is requested
+SCROLL_LOCK_S = 1.0  # left knob is ignored for up to this long while a request is in flight
 SIMULATED_PLAY_S = 5.0  # stand-in playback length until real audio exists
 
 # Main loop period. The Pi HAL polls buttons and I2C encoders once per tick.

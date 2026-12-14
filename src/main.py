@@ -45,7 +45,16 @@ from api import Item, MinoduClient, load_audio, load_items
 from app.display import is_animated, render
 from app.state import AgriFr, AgriKb, AudioStatus, Forum, Idle, State, StateChange, StateMachine
 from audio.player import Player, SimulatedPlayer
-from config import API_BASE_URL, AUTOPLAY_DELAY_S, NUM_BUTTONS, NUM_ENCODERS, TICK_S, VOLUME_OVERLAY_S
+from config import (
+    API_BASE_URL,
+    AUTOPLAY_DELAY_S,
+    ENC_SCROLL,
+    NUM_BUTTONS,
+    NUM_ENCODERS,
+    SCROLL_LOCK_S,
+    TICK_S,
+    VOLUME_OVERLAY_S,
+)
 from hal.base import Board
 
 HW_CHOICES = ("emulator", "pi")
@@ -115,16 +124,17 @@ class Device:
         self.sm = sm
         self.client = client
         self.player = player
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="fetch")
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fetch")  # room for abandoned requests
 
         self._items: dict[str, list[Item]] = {}  # last loaded list per mode
         self._list_job: tuple[str, Future] | None = None
         self._audio_due: tuple[ItemKey, float] | None = None  # debounced audio request
         self._audio_job: tuple[ItemKey, Future] | None = None
         self._audio_cache: tuple[ItemKey, bytes] | None = None  # for restart without refetch
+        self._lock_until = 0.0  # scroll lock end for the request in flight
 
         if type(sm._state) != Idle:
-            self._list_job = (sm._state.name, self._pool.submit(load_items, self.client, sm._state.name))
+            self._start_list_job(sm._state.name)
 
         self._volume_changed_at = -1e9
         self._volume_overlay = False  # overlay currently on the strip
@@ -152,12 +162,13 @@ class Device:
             self.player.stop()
             self._audio_due = None
             self._audio_cache = None
-            self._list_job = (cur.name, self._pool.submit(load_items, self.client, cur.name))
+            self._start_list_job(cur.name)
             return
 
         status, prev_status = cur.audio.status, prev.audio.status
         if status is AudioStatus.LOADING and (status is not prev_status or cur.selected != prev.selected):
             self.player.stop()
+            self._cancel_audio_job()
             # restart (encoder press) loads right away; scrolling waits for the knob to settle
             delay = 0.0 if change.action == "encoder_pressed" else AUTOPLAY_DELAY_S
             self._audio_due = (key_of(cur), time.monotonic() + delay)
@@ -167,6 +178,26 @@ class Device:
             self.player.pause()
         elif status is AudioStatus.PLAYING and prev_status is AudioStatus.PAUSED:
             self.player.resume()
+
+    @property
+    def busy(self) -> bool:
+        """True during the first SCROLL_LOCK_S of fetching the list or the selected item's audio.
+
+        After that the knob scrolls again; moving on cancels the request.
+        """
+        in_flight = self._list_job is not None or self._audio_job is not None
+        return in_flight and time.monotonic() < self._lock_until
+
+    def _start_list_job(self, mode: str) -> None:
+        self._list_job = (mode, self._pool.submit(load_items, self.client, mode))
+        self._lock_until = time.monotonic() + SCROLL_LOCK_S
+
+    def _cancel_audio_job(self) -> None:
+        """Forget the audio request in flight. A running HTTP call can't be interrupted,
+        so it finishes in the background and its result is dropped."""
+        if self._audio_job:
+            self._audio_job[1].cancel()
+            self._audio_job = None
 
     # --- per tick: feed results back into the state machine --------------------
 
@@ -228,6 +259,7 @@ class Device:
         if cur.selected >= len(items):
             return  # list not loaded yet; _check_list_job will request again
         self._audio_job = (key, self._pool.submit(load_audio, self.client, items[cur.selected]))
+        self._lock_until = now + SCROLL_LOCK_S
 
     def _check_audio_job(self) -> None:
         if not (self._audio_job and self._audio_job[1].done()):
@@ -327,7 +359,9 @@ def run(board: Board, player: Player, client: MinoduClient) -> None:
             for i in range(NUM_ENCODERS):
                 pos = board.encoder_position(i)
                 if pos != prev_enc_pos[i]:
-                    sm.encoder_turned(i, pos - prev_enc_pos[i])
+                    # scrolling while a fetch is in flight is dropped, not queued
+                    if not (i == ENC_SCROLL and device.busy):
+                        sm.encoder_turned(i, pos - prev_enc_pos[i])
                     prev_enc_pos[i] = pos
 
                 if board.encoder_buttons[i] and not prev_enc_btn[i]:
