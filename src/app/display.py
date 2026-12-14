@@ -63,26 +63,41 @@ def _strip(sm: StateMachine, now: float, volume_changed_at: float) -> list[Color
             return strip
         return [dim(base, 0.05)] * NUM_STRIP
 
-    # One pixel per item, paginated: items 17-32 are page 2 starting again at
-    # pixel 1, and so on. Pixels past the end of the list on the last page stay dark.
-    page_start = state.selected // NUM_STRIP * NUM_STRIP
-    for i in range(min(NUM_STRIP, n - page_start)):
+    # Up to 16 items: one pixel per item, pixels past the end stay dark.
+    # Longer lists: the whole strip is a scrollbar over the whole list (see _thumb).
+    for i in range(min(NUM_STRIP, n)):
         strip[i] = dim(base, 0.12)
-    sel = state.selected - page_start
 
     if status in (AudioStatus.PLAYING, AudioStatus.PAUSED):
         _paint_progress(strip, state.audio.progress)
 
     if status is AudioStatus.LOADING:
-        strip[sel] = dim(base, 0.3 + 0.7 * (math.sin(now * 12) + 1) / 2)  # fast pulse
+        thumb = dim(base, 0.3 + 0.7 * (math.sin(now * 12) + 1) / 2)  # fast pulse
     elif status is AudioStatus.PAUSED:
-        if int(now * 2) % 2 == 0:  # slow blink; off-phase shows what's underneath
-            strip[sel] = base
+        if int(now * 2) % 2:  # slow blink; off-phase shows what's underneath
+            return strip
+        thumb = base
     elif status is AudioStatus.ENDED:
-        strip[sel] = dim(base, 0.5)
+        thumb = dim(base, 0.5)
     else:  # READY / PLAYING
-        strip[sel] = base
+        thumb = base
+    for i, weight in _thumb(state.selected, n):
+        strip[i] = _mix(strip[i], thumb, weight)
     return strip
+
+
+def _thumb(selected: int, n: int) -> list[tuple[int, float]]:
+    """(pixel, weight) pairs marking the selected item.
+
+    Lists longer than the strip map the selection onto pixels 0..15 and split it
+    over two neighbouring pixels, so every knob click moves the light a little.
+    """
+    if n <= NUM_STRIP:
+        return [(selected, 1.0)]
+    pos = selected * (NUM_STRIP - 1) / (n - 1)
+    i = int(pos)
+    frac = pos - i
+    return [(i, 1.0 - frac), (i + 1, frac)] if frac > 0 else [(i, 1.0)]
 
 
 def _paint_progress(strip: list[Color], progress: float) -> None:

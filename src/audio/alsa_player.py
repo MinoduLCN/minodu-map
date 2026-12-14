@@ -68,7 +68,7 @@ class AlsaPlayer(Player):
 
     def resume(self) -> None:
         with self._lock:
-            if self._paused_at is not None:
+            if self._paused_at is not None and self._started_at is not None:
                 self._started_at += time.monotonic() - self._paused_at
                 self._paused_at = None
                 self._resume.set()
