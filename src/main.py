@@ -52,6 +52,7 @@ from config import (
     NUM_BUTTONS,
     NUM_ENCODERS,
     SCROLL_LOCK_S,
+    STALL_S,
     TICK_S,
     VOLUME_OVERLAY_S,
 )
@@ -347,9 +348,15 @@ def run(board: Board, player: Player, client: MinoduClient) -> None:
     log(f"running on {type(board).__name__} — press a mode button")
 
     next_tick = time.monotonic()
+    last_poll = next_tick
     try:
         while board.running:
             board.poll()
+            now = time.monotonic()
+            stalled = now - last_poll > STALL_S
+            if stalled:
+                log(f"main loop stalled for {now - last_poll:.2f}s")
+            last_poll = now
 
             for i in range(NUM_BUTTONS):
                 if board.buttons[i] and not prev_buttons[i]:
@@ -359,8 +366,8 @@ def run(board: Board, player: Player, client: MinoduClient) -> None:
             for i in range(NUM_ENCODERS):
                 pos = board.encoder_position(i)
                 if pos != prev_enc_pos[i]:
-                    # scrolling while a fetch is in flight is dropped, not queued
-                    if not (i == ENC_SCROLL and device.busy):
+                    # scrolling while a fetch is in flight or the loop was stuck is dropped, not queued
+                    if not (i == ENC_SCROLL and (device.busy or stalled)):
                         sm.encoder_turned(i, pos - prev_enc_pos[i])
                     prev_enc_pos[i] = pos
 

@@ -14,6 +14,7 @@ Needs: aplay + amixer (alsa-utils, preinstalled) and mpg123 (`sudo apt install m
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import threading
 import time
@@ -41,6 +42,7 @@ class AlsaPlayer(Player):
         self._stop = threading.Event()
         self._resume = threading.Event()
         self._resume.set()
+        self._procs: set[subprocess.Popen] = set()  # mpg123 / aplay of the current track
 
         # progress clock; only touched under _lock
         self._length = 0.0
@@ -74,13 +76,16 @@ class AlsaPlayer(Player):
                 self._resume.set()
 
     def stop(self) -> None:
+        # Never blocks: the main loop calls this on every scroll. The old thread
+        # notices the stop event (its processes are killed) and exits on its own.
         self._stop.set()
         self._resume.set()  # wake a paused writer so it can exit
-        if self._thread:
-            self._thread.join(timeout=2)
-            self._thread = None
+        self._thread = None
         with self._lock:
             self._started_at = self._paused_at = None
+            for proc in self._procs:
+                proc.kill()
+            self._procs.clear()
 
     def set_volume(self, volume: int) -> None:
         # -M: perceptual ("mapped") volume scale instead of raw register values
@@ -106,7 +111,7 @@ class AlsaPlayer(Player):
 
     def _run(self, data: bytes, stop: threading.Event) -> None:
         try:
-            pcm, rate, channels = self._decode(data)
+            pcm, rate, channels = self._decode(data, stop)
         except Exception as e:
             self._log(f"♪ cannot decode audio: {e}")
             self._end(stop)
@@ -121,13 +126,18 @@ class AlsaPlayer(Player):
 
         cmd = [self.aplay, "-q", "-D", AUDIO_DEVICE, "-t", "raw", "-f", "S16_LE", "-r", str(rate), "-c", str(channels)]
         try:
-            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            proc = self._spawn(cmd, stop, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError as e:
             self._log(f"♪ aplay failed: {e}")
             self._end(stop)
             return
+        if proc is None:
+            return
 
         with self._lock:
+            if stop.is_set():  # stopped while aplay started; don't touch the next track's clock
+                proc.kill()
+                return
             self._length = max(len(pcm) / bytes_per_s, 0.001)
             self._started_at = time.monotonic()
         self._log(f"♪ play {self._length:.0f}s on {AUDIO_DEVICE}")
@@ -157,8 +167,19 @@ class AlsaPlayer(Player):
                 except OSError:
                     pass
             proc.wait()
+            with self._lock:
+                self._procs.discard(proc)
 
         self._end(stop)
+
+    def _spawn(self, cmd: list[str], stop: threading.Event, **kw) -> subprocess.Popen | None:
+        """Start a process that stop() can kill; None when already stopped."""
+        with self._lock:
+            if stop.is_set():
+                return None
+            proc = subprocess.Popen(cmd, **kw)
+            self._procs.add(proc)
+            return proc
 
     def _end(self, stop: threading.Event) -> None:
         if stop.is_set():
@@ -167,7 +188,7 @@ class AlsaPlayer(Player):
             self._started_at = self._paused_at = None
             self._finished = True
 
-    def _decode(self, data: bytes) -> tuple[bytes, int, int]:
+    def _decode(self, data: bytes, stop: threading.Event) -> tuple[bytes, int, int]:
         """→ (S16_LE pcm, sample rate, channels)"""
         if data[:4] == b"RIFF":
             with wave.open(io.BytesIO(data)) as w:
@@ -175,6 +196,16 @@ class AlsaPlayer(Player):
                     raise ValueError(f"unsupported wav sample width {w.getsampwidth()}")
                 return w.readframes(w.getnframes()), w.getframerate(), w.getnchannels()
         # mp3: let mpg123 decode to fixed-format raw PCM on stdout
+        # niced, so decoding a long file can't starve the main loop on a slow Pi
         cmd = [self.mpg123, "-q", "-s", "-e", "s16", "-r", str(MP3_RATE), "--stereo", "-"]
-        result = subprocess.run(cmd, input=data, capture_output=True, check=True)
-        return result.stdout, MP3_RATE, MP3_CHANNELS
+        proc = self._spawn(
+            cmd, stop, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=lambda: os.nice(10)
+        )
+        if proc is None:
+            return b"", MP3_RATE, MP3_CHANNELS
+        out, err = proc.communicate(data)
+        with self._lock:
+            self._procs.discard(proc)
+        if proc.returncode and not stop.is_set():
+            raise RuntimeError(f"mpg123 exited with {proc.returncode}: {err.decode(errors='replace').strip()}")
+        return out, MP3_RATE, MP3_CHANNELS
