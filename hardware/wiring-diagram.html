@@ -1,0 +1,609 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Minodu Map Wiring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; figures break wider and scroll sideways on phones. Drawing-sheet look, wires carry colour. */
+:root {
+  --bg: #f3f5f2; --surface: #ffffff; --fg: #1c2421; --muted: #5d6a64; --rule: #d3dad5; --grid: #e6ebe7;
+  --ink: #26302c; --chip: #eef2ef;
+  --w5v: #cf3428; --wgnd: #26302c; --w3v3: #d9770a; --wsda: #1f66c9; --wscl: #a98300; --wdata: #10865a; --wsw: #8344c2;
+  --pcb: #1d2a30; --pcb2: #24382c; --pcbtext: #e8efe9; --pcbmuted: #a9bcb1;
+  --hdr: #2a2f33; --pin: #59626a; --pinu: #e0b23a; --pinh: #6f8fb0;
+  --qt: #f1f1ee; --knob: #3c444a; --knob2: #59636b; --cap: #f4f6f8; --led: #fbf3d9;
+  --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111619; --surface: #182024; --fg: #e3e9e5; --muted: #95a39c; --rule: #2c373b; --grid: #1c2529;
+  --ink: #cfd8d3; --chip: #222c30;
+  --w5v: #ff6a5c; --wgnd: #cfd8d3; --w3v3: #ffa04a; --wsda: #5d9fff; --wscl: #e9c74a; --wdata: #3fd08f; --wsw: #b88cff;
+  --pcb: #26363d; --pcb2: #2c4535; --hdr: #0b0e10; --pin: #4d565d;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #111619; --surface: #182024; --fg: #e3e9e5; --muted: #95a39c; --rule: #2c373b; --grid: #1c2529;
+  --ink: #cfd8d3; --chip: #222c30;
+  --w5v: #ff6a5c; --wgnd: #cfd8d3; --w3v3: #ffa04a; --wsda: #5d9fff; --wscl: #e9c74a; --wdata: #3fd08f; --wsw: #b88cff;
+  --pcb: #26363d; --pcb2: #2c4535; --hdr: #0b0e10; --pin: #4d565d;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body); }
+main { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 44px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 clamp(34px, 6vw, 52px)/1 var(--display); margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h2 { font: 600 26px/1.1 var(--display); margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--muted); }
+section { display: grid; gap: 16px; min-width: 0; }
+.sheet { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 20px 20px; }
+figure { margin: 0; display: grid; gap: 10px; }
+figure svg { display: block; width: 100%; min-width: 760px; height: auto; padding: 12px; box-sizing: border-box; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 80ch; }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+
+/* svg */
+.box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.chip { fill: var(--chip); stroke: var(--ink); stroke-width: 1; }
+.ink, .ink2 { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.ink2 { stroke-dasharray: 3 3; }
+.hollow { fill: var(--surface); stroke: var(--ink); stroke-width: 1.2; }
+.hollow2 { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+.w5v, .wgnd, .w3v3, .wsda, .wscl, .wdata, .wsw { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.w5v { stroke: var(--w5v); } .wgnd { stroke: var(--wgnd); } .w3v3 { stroke: var(--w3v3); }
+.wsda { stroke: var(--wsda); } .wscl { stroke: var(--wscl); } .wdata { stroke: var(--wdata); } .wsw { stroke: var(--wsw); }
+.jn5v { fill: var(--w5v); } .jngnd { fill: var(--wgnd); } .jn { fill: var(--ink); }
+svg text { fill: var(--fg); }
+.th { font: 600 14px var(--body); }
+.tp { font: 500 12px var(--body); }
+.tsm { font: 400 10.5px var(--mono); fill: var(--muted); }
+.ttag { font: 600 10.5px var(--mono); fill: var(--fg); }
+.tpad { font: 500 9px var(--mono); fill: var(--pcbtext); }
+.tpcb { font: 600 12px var(--body); fill: var(--pcbtext); }
+.tpcb2 { font: 400 10px var(--mono); fill: var(--pcbmuted); }
+.hdr { fill: var(--hdr); stroke: var(--ink); stroke-width: 1; }
+.pin { fill: var(--pin); } .pinu { fill: var(--pinu); } .pinh { fill: var(--pinh); }
+.pcb { fill: var(--pcb); stroke: var(--ink); stroke-width: 1; }
+.pcb2 { fill: var(--pcb2); stroke: var(--ink); stroke-width: 1; }
+.strip { fill: var(--pcb); stroke: var(--ink); stroke-width: 1; }
+.led { fill: var(--led); stroke: #8a8470; stroke-width: .8; }
+.qt { fill: var(--qt); stroke: #8b8f8c; stroke-width: 1; }
+.pad { fill: var(--pinu); }
+.knob { fill: var(--knob); stroke: #1a1e21; stroke-width: 1; }
+.knob2 { fill: var(--knob2); }
+.notch { stroke: #f1f3f2; stroke-width: 2.4; stroke-linecap: round; }
+.cap { fill: var(--cap); stroke: #9aa3a8; stroke-width: 1; }
+.kfr { fill: rgb(40,80,255); } .kkb { fill: rgb(0,200,200); } .kfo { fill: rgb(255,140,0); } .kwe { fill: rgb(0,200,80); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 500 12.5px var(--mono); color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
+.legend b { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+
+.notes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.note { border-top: 2px solid var(--fg); padding-top: 10px; display: grid; gap: 6px; min-width: 0; }
+.note h3 { font: 600 17px/1.2 var(--display); margin: 0; }
+.note p { font-size: 14px; }
+.note.warn { border-top-color: var(--w3v3); }
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">Minodu Map · prototype hardware · rev. Dec 2026</div>
+    <h1>Minodu Map Wiring</h1>
+    <p class="lede">Schematic and wiring for the prototype: a Raspberry Pi with the ReSpeaker 2-Mic HAT, four illuminated NeoKey buttons, a 16-LED strip and two Stemma QT encoders. Pin numbers come from <code>src/config.py</code> and <code>hardware/tests/keys_strip_encoder_sound.py</code>.</p>
+  </header>
+
+  <section>
+    <h2>Schematic</h2>
+    <figure>
+      <div class="sheet"><svg viewBox="0 0 1000 660" role="img" aria-label="Schematic: Raspberry Pi drives a 20-pixel LED chain from GPIO10 through four NeoKeys into a 16-pixel strip, reads four key switches on GPIO26, 5, 6 and 13 to ground, and reads two seesaw encoders on the I2C bus. The ReSpeaker HAT stacks on the header and drives the speaker.">
+<rect x="40" y="40" width="220" height="470" rx="0" class="box"/>
+<text x="56" y="66" class="th" text-anchor="start">Raspberry Pi</text>
+<text x="56" y="84" class="tsm" text-anchor="start">BCM name (physical pin)</text>
+<text x="250" y="84" class="tp" text-anchor="end">5V (2)</text>
+<line x1="260" y1="80" x2="280" y2="80" class="w5v"/>
+<text x="250" y="104" class="tp" text-anchor="end">GND (6)</text>
+<line x1="260" y1="100" x2="280" y2="100" class="wgnd"/>
+<text x="250" y="164" class="tp" text-anchor="end">GPIO10 · MOSI (19)</text>
+<line x1="260" y1="160" x2="280" y2="160" class="wdata"/>
+<text x="250" y="304" class="tp" text-anchor="end">GPIO26 (37)</text>
+<line x1="260" y1="300" x2="280" y2="300" class="wsw"/>
+<text x="250" y="324" class="tp" text-anchor="end">GPIO5 (29)</text>
+<line x1="260" y1="320" x2="280" y2="320" class="wsw"/>
+<text x="250" y="344" class="tp" text-anchor="end">GPIO6 (31)</text>
+<line x1="260" y1="340" x2="280" y2="340" class="wsw"/>
+<text x="250" y="364" class="tp" text-anchor="end">GPIO13 (33)</text>
+<line x1="260" y1="360" x2="280" y2="360" class="wsw"/>
+<text x="250" y="424" class="tp" text-anchor="end">3V3 (1)</text>
+<line x1="260" y1="420" x2="280" y2="420" class="w3v3"/>
+<text x="250" y="444" class="tp" text-anchor="end">GPIO2 · SDA (3)</text>
+<line x1="260" y1="440" x2="280" y2="440" class="wsda"/>
+<text x="250" y="464" class="tp" text-anchor="end">GPIO3 · SCL (5)</text>
+<line x1="260" y1="460" x2="280" y2="460" class="wscl"/>
+<text x="250" y="484" class="tp" text-anchor="end">GND (9)</text>
+<line x1="260" y1="480" x2="280" y2="480" class="wgnd"/>
+<text x="56" y="290" class="tsm" text-anchor="start">inputs, pull-up</text>
+<text x="56" y="304" class="tsm" text-anchor="start">on (active low)</text>
+<line x1="120" y1="510" x2="120" y2="540" class="ink2"/>
+<line x1="180" y1="510" x2="180" y2="540" class="ink2"/>
+<text x="190" y="529" class="tsm" text-anchor="start">40-pin stack</text>
+<rect x="40" y="540" width="220" height="92" rx="0" class="box"/>
+<text x="56" y="564" class="th" text-anchor="start">ReSpeaker 2-Mic HAT</text>
+<text x="56" y="584" class="tsm" text-anchor="start">WM8960 codec · I2C 0x1A</text>
+<text x="56" y="600" class="tsm" text-anchor="start">I2S GPIO18 / 19 / 20 / 21</text>
+<text x="56" y="616" class="tsm" text-anchor="start">3× APA102 on GPIO10 / 11</text>
+<line x1="260" y1="576" x2="300" y2="576" class="ink"/>
+<line x1="260" y1="596" x2="300" y2="596" class="ink"/>
+<rect x="300" y="570" width="12" height="32" rx="0" class="box"/>
+<path d="M312 570 L332 552 L332 620 L312 602" class="ink" fill="none"/>
+<text x="344" y="582" class="tp" text-anchor="start">Speaker</text>
+<text x="344" y="598" class="tsm" text-anchor="start">JST 2.0, 1 W</text>
+<line x1="280" y1="80" x2="985" y2="80" class="w5v"/>
+<line x1="280" y1="100" x2="985" y2="100" class="wgnd"/>
+<text x="985" y="72" class="tp" text-anchor="end">+5V</text>
+<text x="985" y="116" class="tp" text-anchor="end">GND</text>
+<rect x="360" y="140" width="90" height="110" rx="0" class="box"/>
+<line x1="380" y1="80" x2="380" y2="140" class="w5v"/>
+<circle cx="380" cy="80" r="3.2" class="jn5v"/>
+<line x1="430" y1="100" x2="430" y2="140" class="wgnd"/>
+<circle cx="430" cy="100" r="3.2" class="jngnd"/>
+<rect x="382" y="150" width="46" height="24" rx="2" class="chip"/>
+<text x="405" y="166" class="tsm" text-anchor="middle">px 0</text>
+<line x1="360" y1="160" x2="382" y2="160" class="wdata"/>
+<line x1="428" y1="160" x2="450" y2="160" class="wdata"/>
+<text x="405" y="194" class="tsm" text-anchor="middle">K1 · Agri FR</text>
+<line x1="380" y1="250" x2="380" y2="226" class="ink"/>
+<line x1="380" y1="226" x2="390" y2="226" class="ink"/>
+<line x1="430" y1="250" x2="430" y2="226" class="ink"/>
+<line x1="430" y1="226" x2="420" y2="226" class="ink"/>
+<circle cx="392" cy="226" r="2.2" class="hollow"/>
+<circle cx="418" cy="226" r="2.2" class="hollow"/>
+<line x1="392" y1="214" x2="418" y2="214" class="ink"/>
+<line x1="405" y1="214" x2="405" y2="205" class="ink"/>
+<line x1="399" y1="205" x2="411" y2="205" class="ink"/>
+<text x="376" y="262" class="tsm" text-anchor="end">S+</text>
+<text x="434" y="262" class="tsm" text-anchor="start">S−</text>
+<line x1="430" y1="250" x2="430" y2="256" class="ink"/>
+<line x1="421" y1="256" x2="439" y2="256" class="ink"/>
+<line x1="424" y1="260" x2="436" y2="260" class="ink"/>
+<line x1="427" y1="264" x2="433" y2="264" class="ink"/>
+<path d="M280 300 L380 300 L380 250" class="wsw" fill="none"/>
+<rect x="480" y="140" width="90" height="110" rx="0" class="box"/>
+<line x1="500" y1="80" x2="500" y2="140" class="w5v"/>
+<circle cx="500" cy="80" r="3.2" class="jn5v"/>
+<line x1="550" y1="100" x2="550" y2="140" class="wgnd"/>
+<circle cx="550" cy="100" r="3.2" class="jngnd"/>
+<rect x="502" y="150" width="46" height="24" rx="2" class="chip"/>
+<text x="525" y="166" class="tsm" text-anchor="middle">px 1</text>
+<line x1="480" y1="160" x2="502" y2="160" class="wdata"/>
+<line x1="548" y1="160" x2="570" y2="160" class="wdata"/>
+<text x="525" y="194" class="tsm" text-anchor="middle">K2 · Agri KAB</text>
+<line x1="500" y1="250" x2="500" y2="226" class="ink"/>
+<line x1="500" y1="226" x2="510" y2="226" class="ink"/>
+<line x1="550" y1="250" x2="550" y2="226" class="ink"/>
+<line x1="550" y1="226" x2="540" y2="226" class="ink"/>
+<circle cx="512" cy="226" r="2.2" class="hollow"/>
+<circle cx="538" cy="226" r="2.2" class="hollow"/>
+<line x1="512" y1="214" x2="538" y2="214" class="ink"/>
+<line x1="525" y1="214" x2="525" y2="205" class="ink"/>
+<line x1="519" y1="205" x2="531" y2="205" class="ink"/>
+<text x="496" y="262" class="tsm" text-anchor="end">S+</text>
+<text x="554" y="262" class="tsm" text-anchor="start">S−</text>
+<line x1="550" y1="250" x2="550" y2="256" class="ink"/>
+<line x1="541" y1="256" x2="559" y2="256" class="ink"/>
+<line x1="544" y1="260" x2="556" y2="260" class="ink"/>
+<line x1="547" y1="264" x2="553" y2="264" class="ink"/>
+<path d="M280 320 L500 320 L500 250" class="wsw" fill="none"/>
+<rect x="600" y="140" width="90" height="110" rx="0" class="box"/>
+<line x1="620" y1="80" x2="620" y2="140" class="w5v"/>
+<circle cx="620" cy="80" r="3.2" class="jn5v"/>
+<line x1="670" y1="100" x2="670" y2="140" class="wgnd"/>
+<circle cx="670" cy="100" r="3.2" class="jngnd"/>
+<rect x="622" y="150" width="46" height="24" rx="2" class="chip"/>
+<text x="645" y="166" class="tsm" text-anchor="middle">px 2</text>
+<line x1="600" y1="160" x2="622" y2="160" class="wdata"/>
+<line x1="668" y1="160" x2="690" y2="160" class="wdata"/>
+<text x="645" y="194" class="tsm" text-anchor="middle">K3 · Forum</text>
+<line x1="620" y1="250" x2="620" y2="226" class="ink"/>
+<line x1="620" y1="226" x2="630" y2="226" class="ink"/>
+<line x1="670" y1="250" x2="670" y2="226" class="ink"/>
+<line x1="670" y1="226" x2="660" y2="226" class="ink"/>
+<circle cx="632" cy="226" r="2.2" class="hollow"/>
+<circle cx="658" cy="226" r="2.2" class="hollow"/>
+<line x1="632" y1="214" x2="658" y2="214" class="ink"/>
+<line x1="645" y1="214" x2="645" y2="205" class="ink"/>
+<line x1="639" y1="205" x2="651" y2="205" class="ink"/>
+<text x="616" y="262" class="tsm" text-anchor="end">S+</text>
+<text x="674" y="262" class="tsm" text-anchor="start">S−</text>
+<line x1="670" y1="250" x2="670" y2="256" class="ink"/>
+<line x1="661" y1="256" x2="679" y2="256" class="ink"/>
+<line x1="664" y1="260" x2="676" y2="260" class="ink"/>
+<line x1="667" y1="264" x2="673" y2="264" class="ink"/>
+<path d="M280 340 L620 340 L620 250" class="wsw" fill="none"/>
+<rect x="720" y="140" width="90" height="110" rx="0" class="box"/>
+<line x1="740" y1="80" x2="740" y2="140" class="w5v"/>
+<circle cx="740" cy="80" r="3.2" class="jn5v"/>
+<line x1="790" y1="100" x2="790" y2="140" class="wgnd"/>
+<circle cx="790" cy="100" r="3.2" class="jngnd"/>
+<rect x="742" y="150" width="46" height="24" rx="2" class="chip"/>
+<text x="765" y="166" class="tsm" text-anchor="middle">px 3</text>
+<line x1="720" y1="160" x2="742" y2="160" class="wdata"/>
+<line x1="788" y1="160" x2="810" y2="160" class="wdata"/>
+<text x="765" y="194" class="tsm" text-anchor="middle">K4 · Weather</text>
+<line x1="740" y1="250" x2="740" y2="226" class="ink"/>
+<line x1="740" y1="226" x2="750" y2="226" class="ink"/>
+<line x1="790" y1="250" x2="790" y2="226" class="ink"/>
+<line x1="790" y1="226" x2="780" y2="226" class="ink"/>
+<circle cx="752" cy="226" r="2.2" class="hollow"/>
+<circle cx="778" cy="226" r="2.2" class="hollow"/>
+<line x1="752" y1="214" x2="778" y2="214" class="ink"/>
+<line x1="765" y1="214" x2="765" y2="205" class="ink"/>
+<line x1="759" y1="205" x2="771" y2="205" class="ink"/>
+<text x="736" y="262" class="tsm" text-anchor="end">S+</text>
+<text x="794" y="262" class="tsm" text-anchor="start">S−</text>
+<line x1="790" y1="250" x2="790" y2="256" class="ink"/>
+<line x1="781" y1="256" x2="799" y2="256" class="ink"/>
+<line x1="784" y1="260" x2="796" y2="260" class="ink"/>
+<line x1="787" y1="264" x2="793" y2="264" class="ink"/>
+<path d="M280 360 L740 360 L740 250" class="wsw" fill="none"/>
+<line x1="280" y1="160" x2="360" y2="160" class="wdata"/>
+<text x="320" y="152" class="tsm" text-anchor="middle">DIN</text>
+<line x1="450" y1="160" x2="480" y2="160" class="wdata"/>
+<line x1="570" y1="160" x2="600" y2="160" class="wdata"/>
+<line x1="690" y1="160" x2="720" y2="160" class="wdata"/>
+<line x1="810" y1="160" x2="850" y2="160" class="wdata"/>
+<rect x="850" y="140" width="130" height="110" rx="0" class="box"/>
+<line x1="870" y1="80" x2="870" y2="140" class="w5v"/>
+<circle cx="870" cy="80" r="3.2" class="jn5v"/>
+<line x1="960" y1="100" x2="960" y2="140" class="wgnd"/>
+<circle cx="960" cy="100" r="3.2" class="jngnd"/>
+<rect x="862" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="876" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="890" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="904" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="918" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="932" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="946" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="960" y="156" width="10" height="10" rx="1" class="chip"/>
+<rect x="862" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="876" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="890" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="904" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="918" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="932" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="946" y="174" width="10" height="10" rx="1" class="chip"/>
+<rect x="960" y="174" width="10" height="10" rx="1" class="chip"/>
+<text x="915" y="214" class="tp" text-anchor="middle">LED strip</text>
+<text x="915" y="230" class="tsm" text-anchor="middle">16 × WS2812B · px 4–19</text>
+<text x="360" y="60" class="tsm" text-anchor="start">one 20-pixel GRB chain, 800 kHz, driven by SPI</text>
+<line x1="280" y1="420" x2="420" y2="420" class="w3v3"/>
+<line x1="600" y1="420" x2="680" y2="420" class="w3v3"/>
+<line x1="280" y1="440" x2="420" y2="440" class="wsda"/>
+<line x1="600" y1="440" x2="680" y2="440" class="wsda"/>
+<line x1="280" y1="460" x2="420" y2="460" class="wscl"/>
+<line x1="600" y1="460" x2="680" y2="460" class="wscl"/>
+<line x1="280" y1="480" x2="420" y2="480" class="wgnd"/>
+<line x1="600" y1="480" x2="680" y2="480" class="wgnd"/>
+<text x="640" y="410" class="tsm" text-anchor="middle">Stemma QT</text>
+<rect x="420" y="396" width="180" height="108" rx="0" class="box"/>
+<circle cx="454" cy="450" r="18" class="hollow2"/>
+<path d="M442 438 L454 432 L466 438" class="ink" fill="none"/>
+<line x1="454" y1="450" x2="454" y2="436" class="ink"/>
+<text x="482" y="430" class="tp" text-anchor="start">Encoder L · scroll</text>
+<text x="482" y="448" class="tsm" text-anchor="start">seesaw 0x36</text>
+<text x="482" y="464" class="tsm" text-anchor="start">A/B + push on pin 24</text>
+<text x="482" y="480" class="tsm" text-anchor="start">10 kΩ I2C pull-ups</text>
+<rect x="680" y="396" width="200" height="108" rx="0" class="box"/>
+<circle cx="714" cy="450" r="18" class="hollow2"/>
+<path d="M702 438 L714 432 L726 438" class="ink" fill="none"/>
+<line x1="714" y1="450" x2="714" y2="436" class="ink"/>
+<text x="742" y="430" class="tp" text-anchor="start">Encoder R · volume</text>
+<text x="742" y="448" class="tsm" text-anchor="start">seesaw 0x37 · A0 bridged</text>
+<text x="742" y="464" class="tsm" text-anchor="start">A/B + push on pin 24</text>
+<text x="742" y="480" class="tsm" text-anchor="start">10 kΩ I2C pull-ups</text>
+<text x="414" y="417" class="tsm" text-anchor="end">3V3</text>
+<text x="414" y="437" class="tsm" text-anchor="end">SDA</text>
+<text x="414" y="457" class="tsm" text-anchor="end">SCL</text>
+<text x="414" y="477" class="tsm" text-anchor="end">GND</text>
+</svg></div>
+      <figcaption>The Pi uses three buses. One SPI data line (GPIO10) drives a single 20-pixel chain: the LED in each NeoKey (px 0–3), then the strip (px 4–19). The four key switches pull GPIO26, 5, 6 and 13 to ground; the firmware enables internal pull-ups. The two seesaw encoders share I2C with the HAT's audio codec, and the addresses don't collide.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Wiring diagram</h2>
+    <figure>
+      <div class="sheet"><svg viewBox="0 0 1000 680" role="img" aria-label="Wiring diagram: wires from the Raspberry Pi 40-pin header to two Stemma QT encoder boards, four NeoKey boards chained by their data pads, and the 16-LED strip.">
+<rect x="36" y="52" width="884" height="62" rx="4" class="hdr"/>
+<text x="84" y="40" class="tsm" text-anchor="start">Raspberry Pi 40-pin header, seen from above · pin 1 at left · ReSpeaker HAT stacked on top</text>
+<rect x="53" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="53" y="63" width="14" height="14" rx="2" class="pinu"/>
+<rect x="97" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="97" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="141" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="141" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="185" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="185" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="229" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="229" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="273" y="89" width="14" height="14" rx="2" class="pinh"/>
+<rect x="273" y="63" width="14" height="14" rx="2" class="pinh"/>
+<rect x="317" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="317" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="361" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="361" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="405" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="405" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="449" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="449" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="493" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="493" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="537" y="89" width="14" height="14" rx="2" class="pinh"/>
+<rect x="537" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="581" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="581" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="625" y="89" width="14" height="14" rx="2" class="pin"/>
+<rect x="625" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="669" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="669" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="713" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="713" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="757" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="757" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="801" y="89" width="14" height="14" rx="2" class="pinh"/>
+<rect x="801" y="63" width="14" height="14" rx="2" class="pin"/>
+<rect x="845" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="845" y="63" width="14" height="14" rx="2" class="pinh"/>
+<rect x="889" y="89" width="14" height="14" rx="2" class="pinu"/>
+<rect x="889" y="63" width="14" height="14" rx="2" class="pinh"/>
+<text x="46" y="100" class="tsm" text-anchor="end">1</text>
+<text x="46" y="74" class="tsm" text-anchor="end">2</text>
+<text x="910" y="100" class="tsm" text-anchor="start">39</text>
+<text x="910" y="74" class="tsm" text-anchor="start">40</text>
+<line x1="60" y1="96" x2="60" y2="320" class="w3v3"/>
+<line x1="104" y1="96" x2="104" y2="320" class="wsda"/>
+<line x1="148" y1="96" x2="148" y2="320" class="wscl"/>
+<path d="M236 96 L236 290 L182 290 L182 320" class="wgnd" fill="none"/>
+<text x="65" y="128" class="ttag" text-anchor="start">3V3</text>
+<text x="65" y="139" class="tsm" text-anchor="start">pin 1</text>
+<text x="109" y="128" class="ttag" text-anchor="start">SDA</text>
+<text x="109" y="139" class="tsm" text-anchor="start">pin 3</text>
+<text x="153" y="128" class="ttag" text-anchor="start">SCL</text>
+<text x="153" y="139" class="tsm" text-anchor="start">pin 5</text>
+<text x="241" y="128" class="ttag" text-anchor="start">GND</text>
+<text x="241" y="139" class="tsm" text-anchor="start">pin 9</text>
+<rect x="40" y="320" width="170" height="150" rx="8" class="pcb"/>
+<circle cx="125" cy="405" r="34" class="knob"/>
+<circle cx="125" cy="405" r="22" class="knob2"/>
+<line x1="125" y1="405" x2="125" y2="386" class="notch"/>
+<text x="125" y="458" class="tpcb" text-anchor="middle">0x36 · scroll</text>
+<rect x="240" y="320" width="170" height="150" rx="8" class="pcb"/>
+<circle cx="325" cy="405" r="34" class="knob"/>
+<circle cx="325" cy="405" r="22" class="knob2"/>
+<line x1="325" y1="405" x2="325" y2="386" class="notch"/>
+<text x="325" y="458" class="tpcb" text-anchor="middle">0x37 · volume</text>
+<rect x="48" y="314" width="146" height="12" rx="2" class="qt"/>
+<text x="56" y="344" class="tpcb2" text-anchor="start">Stemma QT</text>
+<line x1="210" y1="372" x2="240" y2="372" class="wgnd"/>
+<line x1="210" y1="379" x2="240" y2="379" class="w3v3"/>
+<line x1="210" y1="386" x2="240" y2="386" class="wsda"/>
+<line x1="210" y1="393" x2="240" y2="393" class="wscl"/>
+<rect x="204" y="366" width="8" height="30" rx="1" class="qt"/>
+<rect x="238" y="366" width="8" height="30" rx="1" class="qt"/>
+<text x="125" y="488" class="tp" text-anchor="middle">Encoder L</text>
+<text x="325" y="488" class="tp" text-anchor="middle">Encoder R · A0 bridged</text>
+<text x="225" y="506" class="tsm" text-anchor="middle">Stemma QT cable between boards</text>
+<path d="M60 70 L60 20 L968 20 L968 222 L484 222" class="w5v" fill="none"/>
+<text x="66" y="16" class="ttag" text-anchor="start">5V · pin 2</text>
+<path d="M896 96 L896 244 L504 244" class="wgnd" fill="none"/>
+<path d="M896 244 L984 244 L984 486 L944 486" class="wgnd" fill="none"/>
+<circle cx="896" cy="244" r="3.2" class="jngnd"/>
+<text x="901" y="128" class="ttag" text-anchor="start">GND</text>
+<text x="901" y="139" class="tsm" text-anchor="start">pin 39</text>
+<path d="M456 96 L456 345 L470 345" class="wdata" fill="none"/>
+<text x="461" y="128" class="ttag" text-anchor="start">GPIO10</text>
+<text x="461" y="139" class="tsm" text-anchor="start">pin 19</text>
+<path d="M852 96 L852 146 L530 146 L530 300" class="wsw" fill="none"/>
+<text x="857" y="128" class="ttag" text-anchor="start">GPIO26</text>
+<text x="857" y="139" class="tsm" text-anchor="start">pin 37</text>
+<line x1="484" y1="222" x2="484" y2="300" class="w5v"/>
+<circle cx="484" cy="222" r="3.2" class="jn5v"/>
+<line x1="504" y1="244" x2="504" y2="300" class="wgnd"/>
+<circle cx="504" cy="244" r="3.2" class="jngnd"/>
+<line x1="552" y1="244" x2="552" y2="300" class="wgnd"/>
+<circle cx="552" cy="244" r="3.2" class="jngnd"/>
+<rect x="470" y="300" width="100" height="92" rx="6" class="pcb"/>
+<circle cx="484" cy="308" r="4" class="pad"/>
+<text x="484" y="324" class="tpad" text-anchor="middle">+</text>
+<circle cx="504" cy="308" r="4" class="pad"/>
+<text x="504" y="324" class="tpad" text-anchor="middle">−</text>
+<circle cx="530" cy="308" r="4" class="pad"/>
+<text x="530" y="324" class="tpad" text-anchor="middle">S+</text>
+<circle cx="552" cy="308" r="4" class="pad"/>
+<text x="552" y="324" class="tpad" text-anchor="middle">S−</text>
+<rect x="500" y="332" width="40" height="40" rx="5" class="cap"/>
+<circle cx="520" cy="340" r="4" class="kfr"/>
+<circle cx="470" cy="345" r="4" class="pad"/>
+<circle cx="570" cy="345" r="4" class="pad"/>
+<text x="520" y="410" class="tp" text-anchor="middle">K1 Agri FR</text>
+<line x1="570" y1="345" x2="585" y2="345" class="wdata"/>
+<path d="M676 96 L676 162 L645 162 L645 300" class="wsw" fill="none"/>
+<text x="681" y="128" class="ttag" text-anchor="start">GPIO5</text>
+<text x="681" y="139" class="tsm" text-anchor="start">pin 29</text>
+<line x1="599" y1="222" x2="599" y2="300" class="w5v"/>
+<circle cx="599" cy="222" r="3.2" class="jn5v"/>
+<line x1="619" y1="244" x2="619" y2="300" class="wgnd"/>
+<circle cx="619" cy="244" r="3.2" class="jngnd"/>
+<line x1="667" y1="244" x2="667" y2="300" class="wgnd"/>
+<circle cx="667" cy="244" r="3.2" class="jngnd"/>
+<rect x="585" y="300" width="100" height="92" rx="6" class="pcb"/>
+<circle cx="599" cy="308" r="4" class="pad"/>
+<text x="599" y="324" class="tpad" text-anchor="middle">+</text>
+<circle cx="619" cy="308" r="4" class="pad"/>
+<text x="619" y="324" class="tpad" text-anchor="middle">−</text>
+<circle cx="645" cy="308" r="4" class="pad"/>
+<text x="645" y="324" class="tpad" text-anchor="middle">S+</text>
+<circle cx="667" cy="308" r="4" class="pad"/>
+<text x="667" y="324" class="tpad" text-anchor="middle">S−</text>
+<rect x="615" y="332" width="40" height="40" rx="5" class="cap"/>
+<circle cx="635" cy="340" r="4" class="kkb"/>
+<circle cx="585" cy="345" r="4" class="pad"/>
+<circle cx="685" cy="345" r="4" class="pad"/>
+<text x="635" y="410" class="tp" text-anchor="middle">K2 Agri KAB</text>
+<line x1="685" y1="345" x2="700" y2="345" class="wdata"/>
+<path d="M720 96 L720 178 L760 178 L760 300" class="wsw" fill="none"/>
+<text x="725" y="128" class="ttag" text-anchor="start">GPIO6</text>
+<text x="725" y="139" class="tsm" text-anchor="start">pin 31</text>
+<line x1="714" y1="222" x2="714" y2="300" class="w5v"/>
+<circle cx="714" cy="222" r="3.2" class="jn5v"/>
+<line x1="734" y1="244" x2="734" y2="300" class="wgnd"/>
+<circle cx="734" cy="244" r="3.2" class="jngnd"/>
+<line x1="782" y1="244" x2="782" y2="300" class="wgnd"/>
+<circle cx="782" cy="244" r="3.2" class="jngnd"/>
+<rect x="700" y="300" width="100" height="92" rx="6" class="pcb"/>
+<circle cx="714" cy="308" r="4" class="pad"/>
+<text x="714" y="324" class="tpad" text-anchor="middle">+</text>
+<circle cx="734" cy="308" r="4" class="pad"/>
+<text x="734" y="324" class="tpad" text-anchor="middle">−</text>
+<circle cx="760" cy="308" r="4" class="pad"/>
+<text x="760" y="324" class="tpad" text-anchor="middle">S+</text>
+<circle cx="782" cy="308" r="4" class="pad"/>
+<text x="782" y="324" class="tpad" text-anchor="middle">S−</text>
+<rect x="730" y="332" width="40" height="40" rx="5" class="cap"/>
+<circle cx="750" cy="340" r="4" class="kfo"/>
+<circle cx="700" cy="345" r="4" class="pad"/>
+<circle cx="800" cy="345" r="4" class="pad"/>
+<text x="750" y="410" class="tp" text-anchor="middle">K3 Forum</text>
+<line x1="800" y1="345" x2="815" y2="345" class="wdata"/>
+<path d="M764 96 L764 194 L875 194 L875 300" class="wsw" fill="none"/>
+<text x="769" y="128" class="ttag" text-anchor="start">GPIO13</text>
+<text x="769" y="139" class="tsm" text-anchor="start">pin 33</text>
+<line x1="829" y1="222" x2="829" y2="300" class="w5v"/>
+<circle cx="829" cy="222" r="3.2" class="jn5v"/>
+<line x1="849" y1="244" x2="849" y2="300" class="wgnd"/>
+<circle cx="849" cy="244" r="3.2" class="jngnd"/>
+<line x1="897" y1="244" x2="897" y2="300" class="wgnd"/>
+<circle cx="897" cy="244" r="3.2" class="jngnd"/>
+<rect x="815" y="300" width="100" height="92" rx="6" class="pcb"/>
+<circle cx="829" cy="308" r="4" class="pad"/>
+<text x="829" y="324" class="tpad" text-anchor="middle">+</text>
+<circle cx="849" cy="308" r="4" class="pad"/>
+<text x="849" y="324" class="tpad" text-anchor="middle">−</text>
+<circle cx="875" cy="308" r="4" class="pad"/>
+<text x="875" y="324" class="tpad" text-anchor="middle">S+</text>
+<circle cx="897" cy="308" r="4" class="pad"/>
+<text x="897" y="324" class="tpad" text-anchor="middle">S−</text>
+<rect x="845" y="332" width="40" height="40" rx="5" class="cap"/>
+<circle cx="865" cy="340" r="4" class="kwe"/>
+<circle cx="815" cy="345" r="4" class="pad"/>
+<circle cx="915" cy="345" r="4" class="pad"/>
+<text x="865" y="410" class="tp" text-anchor="middle">K4 Weather</text>
+<text x="476" y="365" class="tpad" text-anchor="start">DIN</text>
+<text x="909" y="365" class="tpad" text-anchor="end">DOUT</text>
+<path d="M915 345 L952 345 L952 472 L944 472" class="wdata" fill="none"/>
+<path d="M968 222 L968 458 L944 458" class="w5v" fill="none"/>
+<circle cx="968" cy="222" r="3.2" class="jn5v"/>
+<rect x="424" y="448" width="520" height="48" rx="4" class="strip"/>
+<rect x="905" y="463" width="18" height="18" rx="2" class="led"/>
+<text x="914" y="512" class="tsm" text-anchor="middle">px 4</text>
+<rect x="873" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="841" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="809" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="777" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="745" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="713" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="681" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="649" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="617" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="585" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="553" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="521" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="489" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="457" y="463" width="18" height="18" rx="2" class="led"/>
+<rect x="425" y="463" width="18" height="18" rx="2" class="led"/>
+<text x="434" y="512" class="tsm" text-anchor="middle">px 19</text>
+<circle cx="944" cy="458" r="3.5" class="pad"/>
+<circle cx="944" cy="472" r="3.5" class="pad"/>
+<circle cx="944" cy="486" r="3.5" class="pad"/>
+<text x="684.0" y="534" class="tp" text-anchor="middle">LED strip, 16 × WS2812B · data flows right → left</text>
+<rect x="40" y="560" width="250" height="96" rx="8" class="pcb2"/>
+<text x="56" y="584" class="tpcb" text-anchor="start">ReSpeaker 2-Mic HAT</text>
+<text x="56" y="600" class="tpcb2" text-anchor="start">on top of the Pi, uses pins 3, 5,</text>
+<text x="56" y="614" class="tpcb2" text-anchor="start">11, 12, 19, 23, 35, 38, 40</text>
+<rect x="246" y="600" width="22" height="16" rx="2" class="qt"/>
+<text x="257" y="632" class="tpcb2" text-anchor="middle">SPK</text>
+<path d="M268 604 L330 604" class="ink" fill="none"/>
+<path d="M268 612 L330 612" class="ink" fill="none"/>
+<circle cx="360" cy="608" r="28" class="knob"/>
+<circle cx="360" cy="608" r="12" class="knob2"/>
+<text x="400" y="604" class="tp" text-anchor="start">Speaker</text>
+<text x="400" y="620" class="tsm" text-anchor="start">JST PH 2.0 plug</text>
+</svg></div>
+      <figcaption>The real boards and the header pins each wire lands on. Power is drawn as shared rails to keep the picture readable. On the bench, daisy-chaining + and − from board to board works just as well. The HAT covers the header, so the jumpers reach these pins through a stacking or extender header.</figcaption>
+    </figure>
+    <div class="legend" aria-label="Wire colours">
+      <span><i style="background:var(--w5v)"></i>5 V</span>
+      <span><i style="background:var(--wgnd)"></i>GND</span>
+      <span><i style="background:var(--w3v3)"></i>3.3 V</span>
+      <span><i style="background:var(--wsda)"></i>I2C SDA</span>
+      <span><i style="background:var(--wscl)"></i>I2C SCL</span>
+      <span><i style="background:var(--wdata)"></i>LED data</span>
+      <span><i style="background:var(--wsw)"></i>Key switch</span>
+      <span><b style="background:var(--pinu)"></b>Pin used by us</span>
+      <span><b style="background:var(--pinh)"></b>Pin used by HAT</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Connection list</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Signal</th><th>Pi pin</th><th>BCM</th><th>Goes to</th></tr></thead>
+        <tbody>
+          <tr><td><span class="sw" style="background:var(--w5v)"></span>5 V</td><td class="n">2</td><td class="n">—</td><td>+ pad on K1–K4, strip 5V</td></tr>
+          <tr><td><span class="sw" style="background:var(--wgnd)"></span>GND</td><td class="n">39</td><td class="n">—</td><td>− and S− pads on K1–K4, strip GND</td></tr>
+          <tr><td><span class="sw" style="background:var(--wdata)"></span>LED data</td><td class="n">19</td><td class="n">GPIO10 / MOSI</td><td>K1 DIN. Then K1 DOUT → K2 DIN → K3 → K4 DOUT → strip DIN</td></tr>
+          <tr><td><span class="sw" style="background:var(--wsw)"></span>Key 1 · Agri FR</td><td class="n">37</td><td class="n">GPIO26</td><td>K1 S+</td></tr>
+          <tr><td><span class="sw" style="background:var(--wsw)"></span>Key 2 · Agri KAB</td><td class="n">29</td><td class="n">GPIO5</td><td>K2 S+</td></tr>
+          <tr><td><span class="sw" style="background:var(--wsw)"></span>Key 3 · Forum</td><td class="n">31</td><td class="n">GPIO6</td><td>K3 S+</td></tr>
+          <tr><td><span class="sw" style="background:var(--wsw)"></span>Key 4 · Weather</td><td class="n">33</td><td class="n">GPIO13</td><td>K4 S+</td></tr>
+          <tr><td><span class="sw" style="background:var(--w3v3)"></span>3.3 V</td><td class="n">1</td><td class="n">—</td><td>Encoder L, Stemma QT red wire</td></tr>
+          <tr><td><span class="sw" style="background:var(--wsda)"></span>SDA</td><td class="n">3</td><td class="n">GPIO2</td><td>Encoder L, Stemma QT blue wire</td></tr>
+          <tr><td><span class="sw" style="background:var(--wscl)"></span>SCL</td><td class="n">5</td><td class="n">GPIO3</td><td>Encoder L, Stemma QT yellow wire</td></tr>
+          <tr><td><span class="sw" style="background:var(--wgnd)"></span>GND</td><td class="n">9</td><td class="n">—</td><td>Encoder L, Stemma QT black wire</td></tr>
+          <tr><td>Encoder chain</td><td class="n">—</td><td class="n">—</td><td>Encoder L → Encoder R by Stemma QT cable. Bridge A0 on R (0x37).</td></tr>
+          <tr><td>Speaker</td><td class="n">—</td><td class="n">—</td><td>ReSpeaker HAT JST speaker port (ALSA card <code>seeed2micvoicec</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Before you build the next one</h2>
+    <div class="notes">
+      <div class="note warn"><h3>GPIO10 is shared with the HAT</h3><p>The HAT's three APA102 LEDs sit on SPI MOSI and SCLK (GPIO10/11). Every strip update also clocks data into them, so they can show random colours. This is harmless. Leave SPI to the strip and don't use the HAT's LEDs.</p></div>
+      <div class="note warn"><h3>3.3 V data into 5 V LEDs</h3><p>WS2812-type LEDs on 5 V expect at least 3.5 V for a high bit. The Pi gives 3.3 V. This usually works with short wires. If pixel 0 flickers, add a 74AHCT125 level shifter, a 330 Ω resistor in series at K1 DIN, and 1000 µF across the strip's 5V/GND.</p></div>
+      <div class="note"><h3>Power budget</h3><p>20 pixels at full white draw about 1.2 A. With <code>BRIGHTNESS = 0.3</code>, the most they draw is about 0.36 A. Pin 2 comes straight from the Pi's USB-C input, so use the official Pi power supply. A phone charger can brown out when the speaker gets loud.</p></div>
+      <div class="note"><h3>GPIO13 and the Grove port</h3><p>The HAT's digital Grove port carries GPIO12/13. Key 4 uses GPIO13, so keep that Grove port empty.</p></div>
+      <div class="note"><h3>Drawn from assumptions</h3><p>These details aren't recorded in the repo: the NeoKey pad names (check the silkscreen), the strip type (WS2812B, 5 V) and its data direction, and how the jumpers reach the header under the HAT. Check them on the real unit.</p></div>
+    </div>
+  </section>
+</main>
+
+</body></html>
