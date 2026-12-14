@@ -13,6 +13,7 @@ OFF: Color = (0, 0, 0)
 VOLUME_WHITE: Color = (200, 200, 200)
 ERROR_RED: Color = (255, 0, 0)
 PROGRESS_WHITE: Color = (70, 70, 70)  # dimmer than the selected pixel so the position stands out
+THUMB_PROGRESS_TINT: Color = (255, 255, 255)  # progress over the selected item's pixels
 
 
 def dim(color: Color, factor: float) -> Color:
@@ -79,33 +80,47 @@ def _strip(sm: StateMachine, now: float, volume_changed_at: float) -> list[Color
         thumb = dim(base, 0.5)
     else:  # READY / PLAYING
         thumb = base
-    for i, weight in _thumb(state.selected, n):
+    pixels = _thumb(state.selected, n)
+    for i, weight in pixels:
         strip[i] = _mix(strip[i], thumb, weight)
+    if status in (AudioStatus.PLAYING, AudioStatus.PAUSED):
+        # a wide thumb covers the progress bar, so let it show through as a pale tint
+        for i, weight in pixels:
+            strip[i] = _mix(strip[i], THUMB_PROGRESS_TINT, 0.5 * weight * _progress_part(state.audio.progress, i))
     return strip
 
 
 def _thumb(selected: int, n: int) -> list[tuple[int, float]]:
     """(pixel, weight) pairs marking the selected item.
 
-    The first item sits on pixel 0 and the last on pixel 15, whatever the list
-    length. Positions in between are split over two neighbouring pixels, so
-    every knob click moves the light a little.
+    Lists of up to 16 items split the strip into equal segments, one per item
+    (8 items: 2 pixels each, 6 items: 2 full pixels plus partial ones at the
+    edges). Longer lists use a 1-pixel thumb. Either way the first item starts
+    at pixel 0, the last ends at pixel 15, and partly covered pixels get a
+    partial weight, so every knob click moves the light a little.
     """
-    if n <= 1:
-        return [(0, 1.0)]
-    pos = selected * (NUM_STRIP - 1) / (n - 1)
-    i = int(pos)
-    frac = pos - i
-    return [(i, 1.0 - frac), (i + 1, frac)] if frac > 0 else [(i, 1.0)]
+    width = max(1.0, NUM_STRIP / n) if n else 1.0
+    start = selected * (NUM_STRIP - width) / (n - 1) if n > 1 else 0.0
+    end = start + width
+    pixels = []
+    for i in range(int(start), min(NUM_STRIP, math.ceil(end))):
+        cover = min(end, i + 1) - max(start, i)
+        if cover > 1e-6:
+            pixels.append((i, min(1.0, cover)))
+    return pixels
 
 
 def _paint_progress(strip: list[Color], progress: float) -> None:
     """White bar from the left over the whole strip; the last pixel fades in."""
-    filled = progress * NUM_STRIP
     for i in range(NUM_STRIP):
-        part = max(0.0, min(1.0, filled - i))
+        part = _progress_part(progress, i)
         if part > 0:
             strip[i] = _mix(strip[i], PROGRESS_WHITE, part)
+
+
+def _progress_part(progress: float, i: int) -> float:
+    """How much of pixel i the progress bar has filled, 0..1."""
+    return max(0.0, min(1.0, progress * NUM_STRIP - i))
 
 
 def _mix(a: Color, b: Color, t: float) -> Color:
