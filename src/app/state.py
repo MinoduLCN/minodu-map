@@ -90,8 +90,8 @@ class State:
         if i != ENC_SCROLL:
             return self
         n = self.item_count(sm)
-        # wrap around: past the last item continues at the first and vice versa
-        selected = (self.selected + delta) % n if n else 0
+        # no wrap around: the knob stops at the first and the last item
+        selected = max(0, min(n - 1, self.selected + delta)) if n else 0
         if selected == self.selected:
             return self
         return replace(self, selected=selected, audio=Audio(AudioStatus.LOADING))

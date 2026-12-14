@@ -63,10 +63,8 @@ def _strip(sm: StateMachine, now: float, volume_changed_at: float) -> list[Color
             return strip
         return [dim(base, 0.05)] * NUM_STRIP
 
-    # Up to 16 items: one pixel per item, pixels past the end stay dark.
-    # Longer lists: the whole strip is a scrollbar over the whole list (see _thumb).
-    for i in range(min(NUM_STRIP, n)):
-        strip[i] = dim(base, 0.12)
+    # The whole strip is a scrollbar over the whole list (see _thumb).
+    strip = [dim(base, 0.12)] * NUM_STRIP
 
     if status in (AudioStatus.PLAYING, AudioStatus.PAUSED):
         _paint_progress(strip, state.audio.progress)
@@ -89,11 +87,12 @@ def _strip(sm: StateMachine, now: float, volume_changed_at: float) -> list[Color
 def _thumb(selected: int, n: int) -> list[tuple[int, float]]:
     """(pixel, weight) pairs marking the selected item.
 
-    Lists longer than the strip map the selection onto pixels 0..15 and split it
-    over two neighbouring pixels, so every knob click moves the light a little.
+    The first item sits on pixel 0 and the last on pixel 15, whatever the list
+    length. Positions in between are split over two neighbouring pixels, so
+    every knob click moves the light a little.
     """
-    if n <= NUM_STRIP:
-        return [(selected, 1.0)]
+    if n <= 1:
+        return [(0, 1.0)]
     pos = selected * (NUM_STRIP - 1) / (n - 1)
     i = int(pos)
     frac = pos - i
